@@ -73,7 +73,13 @@ http.createServer( pulsa({
 	// Define the max size (in bytes) of a file to be cached
 	// Files greater than this limit will be streamed from disk
 	// Default to "1048576" (which is 1MB)
-	maxFileSize: 1048576
+	maxFileSize: 1048576,
+
+	// (OPTIONAL)
+	// Set Cache-Control: max-age=3600 on successful responses.
+	// Use whole seconds, including 0 for immediate staleness.
+	// Omit this option to leave Cache-Control unchanged.
+	maxAge: 3600
 	
 });
 

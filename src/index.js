@@ -130,8 +130,9 @@ const cache_range = function ( range, headers, ref ) {
 		'Last-Modified': 	headers[ 'Last-Modified' ]
 	}
 
-	return function ( res ) {
+	return function ( res, cacheControl ) {
 
+		if ( cacheControl ) res.setHeader( 'Cache-Control', cacheControl );
 		res.writeHead( 206, range_headers );
 		ref.stream( res, opts );
 
@@ -149,14 +150,15 @@ const response = function ( path, sufix, ref ) {
 		'Last-Modified': sufix_ref.stats.mtime.toUTCString(),
 	};
 
-	return ref.response = sufix_ref.response = function ( req, res ) {
+	return ref.response = sufix_ref.response = function ( req, res, next, cacheControl ) {
 
 		if ( req.headers.range ) {
 			const range = req.headers.range;
-			( ref.ranges[ range ] || ( ref.ranges[ range ] = cache_range( range, ref.headers, sufix_ref ) ) )( res );
+			( ref.ranges[ range ] || ( ref.ranges[ range ] = cache_range( range, ref.headers, sufix_ref ) ) )( res, cacheControl );
 
 		}
 		else {
+			if ( cacheControl ) res.setHeader( 'Cache-Control', cacheControl );
 			res.writeHead( 200, ref.headers );
 			sufix_ref.stream( res, {} );
 		}
@@ -287,6 +289,12 @@ const serve = function ( config ) {
 		spa: 			false
 	}, config );
 
+	if ( run.maxAge !== undefined && ( !Number.isSafeInteger( run.maxAge ) || run.maxAge < 0 ) )
+		throw new TypeError( 'maxAge must be a non-negative integer in seconds' );
+
+	// Cached response functions are shared across servers serving the same file.
+	const cacheControl = run.maxAge === undefined ? null : 'max-age=' + run.maxAge;
+
 	run.id 				= ++instances;
 	instance[ run.id ] 	= run;
 	run.dir 			= resolve( run.dir );
@@ -299,7 +307,7 @@ const serve = function ( config ) {
 	
 		const pathname = decodeURIComponent( req.path || req.pathname || parser( req ).pathname );
 
-		return ( run.responses[ pathname ] || ( run.responses[ pathname ] = await cache( pathname, run ) ) )( req, res, next );
+		return ( run.responses[ pathname ] || ( run.responses[ pathname ] = await cache( pathname, run ) ) )( req, res, next, cacheControl );
 
 	}
 }
